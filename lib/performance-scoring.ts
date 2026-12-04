@@ -262,7 +262,11 @@ export function scoreLineAccuracy(scriptText: string, transcript: string) {
     }
   }
 
-  const total = s.reduce((sum, w) => sum + wordWeight(w), 0) || 1
+  // Extra words that aren't in the script also cost points (small words count half), so adding words
+  // lowers the score just like dropping them: "but I fought them yesterday" no longer scores 100.
+  const scriptWeight = s.reduce((sum, w) => sum + wordWeight(w), 0)
+  const extraWeight = extra.reduce((sum, w) => sum + wordWeight(w), 0)
+  const total = scriptWeight + extraWeight || 1
   return { score: Math.round((100 * matched) / total), missing, wrong, extra }
 }
 
@@ -371,6 +375,8 @@ export function scoreLine(input: {
   const dropped = accuracyDetail ? [...accuracyDetail.missing, ...accuracyDetail.wrong.map((w) => w.expected)].filter((w) => !MINOR_WORDS.has(w)) : []
   if (accuracyDetail && accuracyDetail.score < 90 && dropped.length) {
     tips.push({ kind: "words", text: `Check your lines: you missed or changed "${dropped.slice(0, 3).join('", "')}".` })
+  } else if (accuracyDetail && accuracyDetail.extra.length) {
+    tips.push({ kind: "words", text: `Stick to the script: you added "${accuracyDetail.extra.slice(0, 3).join('", "')}".` })
   }
   if (tips.length === 0) tips.push({ kind: "praise", text: `Strong delivery: the ${targetTop} came through clearly${faceResult ? " in both voice and face" : ""}.` })
 
