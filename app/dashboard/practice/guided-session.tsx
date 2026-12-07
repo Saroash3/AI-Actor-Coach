@@ -9,7 +9,7 @@ import {
 } from "lucide-react"
 import { analyzeVoice, useVoiceRecorder, type VoiceAnalysisResult } from "@/lib/use-voice-recorder"
 import { useFaceAnalyzer, type FaceAnalysisResult } from "@/lib/use-face-analyzer"
-import { countWords, estimateBaseline, lineCoverage, scoreLine, type Baseline, type LineResult, type Prosody } from "@/lib/performance-scoring"
+import { buildSceneReport, countWords, estimateBaseline, lineCoverage, scoreLine, type Baseline, type LineResult, type Prosody } from "@/lib/performance-scoring"
 import { LineResultCard, type AnalysisStatus } from "./line-result-card"
 import { SceneReport } from "./scene-report"
 import { Calibration, MicLevel } from "./calibration"
@@ -561,11 +561,13 @@ export function StartScreen({
 // ─── Main Guided Session ──────────────────────────────────────────────────────
 
 export default function GuidedSession({
-  blocks, scriptTitle, sceneTitle,
+  blocks, scriptTitle, sceneTitle, scriptId, sceneId,
 }: Readonly<{
   blocks:      Block[]
   scriptTitle: string
   sceneTitle:  string
+  scriptId?:   string
+  sceneId?:    string
 }>) {
   const [phase,       setPhase]       = useState<Phase>("start")
   const [blockIndex,  setBlockIndex]  = useState(0)
@@ -580,6 +582,9 @@ export default function GuidedSession({
   const [calibrated,     setCalibrated]     = useState(false)
   const [baseline,       setBaseline]       = useState<Baseline | null>(null)
   const [analyses,       setAnalyses]       = useState<Record<number, LineAnalysis>>({})
+  const [saveStatus,     setSaveStatus]     = useState<"idle" | "saving" | "saved" | "error">("idle")
+  const savedSessionRef  = useRef(false)
+  const sessionStartRef  = useRef<number>(Date.now())
 
   const [faceEnabled,  setFaceEnabled]  = useState(true)
   const [faceResults,  setFaceResults]  = useState<Record<number, FaceAnalysisResult | null>>({})
@@ -880,7 +885,45 @@ export default function GuidedSession({
     setFaceResults({})
     faceResultRef.current = null
     loadedLineBlocksRef.current.clear()
+    savedSessionRef.current = false
+    sessionStartRef.current = Date.now()
+    setSaveStatus("idle")
   }, [])
+
+  // Save completed session results to the student's account (FR32)
+  useEffect(() => {
+    if (phase !== "complete") return
+    const pending = Object.values(analyses).some((a) => a.status === "analyzing")
+    if (pending) return
+    const lines = Object.entries(analyses)
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .map(([, a]) => a.result)
+      .filter((r): r is LineResult => r != null)
+    if (lines.length === 0 || savedSessionRef.current) return
+
+    savedSessionRef.current = true
+    setSaveStatus("saving")
+    const report = buildSceneReport(lines, baseline)
+    const durationSec = Math.max(1, Math.round((Date.now() - sessionStartRef.current) / 1000))
+
+    fetch("/api/performance-sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        scriptId,
+        sceneId: sceneId ?? `${scriptTitle}:${sceneTitle}`,
+        scriptTitle,
+        sceneTitle,
+        duration: durationSec,
+        lines,
+        report,
+      }),
+    })
+      .then((res) => {
+        setSaveStatus(res.ok ? "saved" : "error")
+      })
+      .catch(() => setSaveStatus("error"))
+  }, [phase, analyses, baseline, scriptId, sceneId, scriptTitle, sceneTitle])
 
   if (phase === "start") {
     return (
@@ -921,7 +964,7 @@ export default function GuidedSession({
       .sort(([a], [b]) => Number(a) - Number(b))
       .map(([, a]) => a.result)
       .filter((r): r is LineResult => r != null)
-    return <SceneReport lines={lines} baseline={baseline} onRestart={restart} />
+    return <SceneReport lines={lines} baseline={baseline} onRestart={restart} saveStatus={saveStatus} />
   }
 
   return (

@@ -235,6 +235,8 @@ function PracticeSessionContent() {
           blocks={effectiveBlocks}
           scriptTitle={script?.title ?? "Hamlet (Demo)"}
           sceneTitle={sceneTitle}
+          scriptId={scriptId ?? undefined}
+          sceneId={scriptId ? `${scriptId}:${sceneNumber ?? 1}` : "demo:hamlet"}
         />
       </div>
     )

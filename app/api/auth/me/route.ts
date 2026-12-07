@@ -13,7 +13,7 @@ export async function GET() {
 
     const user = await prisma.user.findUnique({ 
       where: { id: session.userId },
-      select: { id: true, name: true, email: true, role: true }
+      select: { id: true, name: true, email: true, role: true, createdAt: true }
     })
 
     if (!user) {
@@ -26,6 +26,7 @@ export async function GET() {
         name: user.name,
         email: user.email,
         role: user.role,
+        createdAt: user.createdAt,
       },
     })
   } catch (error) {

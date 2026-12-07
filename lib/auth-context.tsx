@@ -6,6 +6,7 @@ export interface User {
   name: string
   email: string
   role: "student" | "teacher"
+  createdAt?: string
 }
 
 interface AuthContextType {
@@ -14,7 +15,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<{ error?: string }>
   signup: (name: string, email: string, password: string, role: "student" | "teacher") => Promise<{ error?: string }>
   logout: () => void
-  updateProfile: (updates: { name?: string; email?: string; newPassword?: string; currentPassword?: string }) => { error?: string }
+  updateProfile: (updates: { name?: string; email?: string; newPassword?: string; currentPassword?: string }) => Promise<{ error?: string }>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -53,12 +54,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const updateProfile = useCallback(
-    (updates: { name?: string; email?: string; newPassword?: string; currentPassword?: string }) => {
+    async (updates: { name?: string; email?: string; newPassword?: string; currentPassword?: string }) => {
       if (!user) return { error: "Not logged in" }
-      // Mocked for now - API route needs to be added later
-      const updatedUser = { ...user, ...updates } as User
-      setUser(updatedUser)
-      return {}
+      try {
+        const res = await fetch("/api/auth/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(updates),
+        })
+        const data = await res.json()
+        if (!res.ok) {
+          return { error: data.error || "Failed to update profile" }
+        }
+        if (data.user) {
+          setUser(data.user)
+        }
+        return {}
+      } catch {
+        return { error: "Network error while updating profile" }
+      }
     },
     [user]
   )

@@ -37,10 +37,11 @@ function ArcTooltip({ active, payload }: any) {
   )
 }
 
-export function SceneReport({ lines, baseline, onRestart }: Readonly<{
-  lines:     LineResult[]
-  baseline:  Baseline | null
-  onRestart: () => void
+export function SceneReport({ lines, baseline, onRestart, saveStatus = "idle" }: Readonly<{
+  lines:      LineResult[]
+  baseline:   Baseline | null
+  onRestart:  () => void
+  saveStatus?: "idle" | "saving" | "saved" | "error"
 }>) {
   const report = useMemo(() => buildSceneReport(lines, baseline), [lines, baseline])
   const [showTable, setShowTable] = useState(false)
@@ -82,9 +83,17 @@ export function SceneReport({ lines, baseline, onRestart }: Readonly<{
       <div className="p-6 rounded-2xl bg-white/5 border border-white/10 flex flex-col sm:flex-row items-center gap-6">
         <ScoreRing score={report.overall} size={112} />
         <div className="flex-1 w-full space-y-3 text-center sm:text-left">
-          <div>
-            <p className="text-xs uppercase tracking-widest text-white/40">Scene score · {report.lineCount} {report.lineCount === 1 ? "line" : "lines"}</p>
-            <p className={`text-2xl font-bold ${band.text}`}>{band.label}</p>
+          <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2">
+            <div>
+              <p className="text-xs uppercase tracking-widest text-white/40">Scene score · {report.lineCount} {report.lineCount === 1 ? "line" : "lines"}</p>
+              <p className={`text-2xl font-bold ${band.text}`}>{band.label}</p>
+            </div>
+            {saveStatus === "saving" && (
+              <span className="text-xs text-white/40 px-2.5 py-1 rounded-full bg-white/5 border border-white/10">Saving session…</span>
+            )}
+            {saveStatus === "saved" && (
+              <span className="text-xs text-emerald-300 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20">Saved to your record</span>
+            )}
           </div>
           <div className={hasFace ? "grid grid-cols-4 gap-3" : "grid grid-cols-3 gap-3"}>
             {[

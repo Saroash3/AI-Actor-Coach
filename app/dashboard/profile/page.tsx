@@ -1,16 +1,17 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { 
-  Camera, 
-  Save, 
-  User, 
-  Mail, 
+import {
+  Camera,
+  Save,
+  User,
+  Mail,
   Lock,
   Award,
   Target,
@@ -20,7 +21,7 @@ import {
   CheckCircle,
   Play,
   Calendar,
-  Activity
+  Activity,
 } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { getUserInitials } from "@/lib/auth"
@@ -31,61 +32,50 @@ import {
   PolarAngleAxis,
   PolarRadiusAxis,
   ResponsiveContainer,
-  Tooltip
+  Tooltip,
 } from "recharts"
 
-const performanceSummary = {
-  totalSessions: 24,
-  averageScore: 78,
-  emotionAccuracy: 82,
-  completedAssignments: 8,
-  rank: "Intermediate",
-  memberSince: "January 2024",
+interface SavedSession {
+  _id: string
+  scriptTitle: string
+  sceneTitle: string
+  overallScore: number
+  emotionScore: number | null
+  voiceScore: number | null
+  accuracyScore: number | null
+  faceScore: number | null
+  dominantEmotion: string
+  createdAt: string
 }
 
-const skillData = [
-  { subject: 'Vocal Projection', A: 85, fullMark: 100 },
-  { subject: 'Emotion Accuracy', A: 82, fullMark: 100 },
-  { subject: 'Body Language', A: 70, fullMark: 100 },
-  { subject: 'Timing & Pacing', A: 88, fullMark: 100 },
-  { subject: 'Line Memorization', A: 95, fullMark: 100 },
-]
-
-const recentRecordings = [
-  { id: 1, title: 'Hamlet - Act III, Scene 1', date: '2 hours ago', score: 85, emotion: 'Melancholy' },
-  { id: 2, title: 'Romeo & Juliet - Balcony Scene', date: 'Yesterday', score: 92, emotion: 'Love' },
-  { id: 3, title: 'The Crucible - Court Scene', date: '3 days ago', score: 78, emotion: 'Anger' },
-]
-
-const achievements = [
-  { title: "First Performance", description: "Completed your first practice session", earned: true, progress: 100 },
-  { title: "Emotion Master", description: "Achieved 80% emotion accuracy", earned: true, progress: 100 },
-  { title: "Dedicated Learner", description: "Completed 10 practice sessions", earned: true, progress: 100 },
-  { title: "Rising Star", description: "Receive 50 community likes", earned: false, progress: 40 },
-  { title: "Perfect Score", description: "Score 100% on any performance", earned: false, progress: 95 },
-]
-
-// Generate fake heatmap data for the last 30 days
-const generateActivityData = () => {
-  const data = []
-  const today = new Date()
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date(today)
-    d.setDate(d.getDate() - i)
-    data.push({
-      date: d,
-      count: Math.floor(Math.random() * 5) // 0 to 4 sessions per day
-    })
-  }
-  return data
+interface ProgressTrackerDoc {
+  totalSessions: number
+  averageScore: number
+  bestScore: number
+  emotionAccuracy: number
 }
-const activityData = generateActivityData()
+
+function formatRelativeDate(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime()
+  const mins = Math.floor(diffMs / 60000)
+  if (mins < 1) return "Just now"
+  if (mins < 60) return `${mins}m ago`
+  const hrs = Math.floor(mins / 60)
+  if (hrs < 24) return `${hrs}h ago`
+  const days = Math.floor(hrs / 24)
+  if (days === 1) return "Yesterday"
+  if (days < 7) return `${days} days ago`
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" })
+}
 
 export default function ProfilePage() {
   const { user, updateProfile } = useAuth()
   const [isEditing, setIsEditing] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
+  const [sessions, setSessions] = useState<SavedSession[]>([])
+  const [tracker, setTracker] = useState<ProgressTrackerDoc | null>(null)
   const [formData, setFormData] = useState({
     name: user?.name || "",
     email: user?.email || "",
@@ -94,20 +84,139 @@ export default function ProfilePage() {
     confirmPassword: "",
   })
 
+  useEffect(() => {
+    if (user && !isEditing) {
+      setFormData((prev) => ({
+        ...prev,
+        name: user.name || "",
+        email: user.email || "",
+      }))
+    }
+  }, [user, isEditing])
+
+  useEffect(() => {
+    fetch("/api/performance-sessions")
+      .then((res) => (res.ok ? res.json() : { sessions: [], tracker: null }))
+      .then((data) => {
+        setSessions(data.sessions ?? [])
+        setTracker(data.tracker ?? null)
+      })
+      .catch(() => {
+        setSessions([])
+        setTracker(null)
+      })
+  }, [])
+
   const initials = user ? getUserInitials(user.name) : "?"
 
-  const handleSave = () => {
+  const stats = useMemo(() => {
+    const totalSessions = tracker?.totalSessions ?? sessions.length
+    const averageScore =
+      tracker?.averageScore ??
+      (sessions.length ? Math.round(sessions.reduce((s, x) => s + x.overallScore, 0) / sessions.length) : 0)
+    const bestScore =
+      tracker?.bestScore ??
+      (sessions.length ? Math.max(...sessions.map((x) => x.overallScore)) : 0)
+
+    const avgOrZero = (vals: (number | null)[]) => {
+      const valid = vals.filter((v): v is number => typeof v === "number")
+      return valid.length ? Math.round(valid.reduce((a, b) => a + b, 0) / valid.length) : 0
+    }
+
+    const emotionAccuracy = tracker?.emotionAccuracy ?? avgOrZero(sessions.map((s) => s.emotionScore))
+    const voicePattern = avgOrZero(sessions.map((s) => s.voiceScore))
+    const lineAccuracy = avgOrZero(sessions.map((s) => s.accuracyScore))
+    const faceExpression = avgOrZero(sessions.map((s) => s.faceScore))
+
+    let rank = "Beginner"
+    if (totalSessions >= 10 && averageScore >= 80) rank = "Advanced"
+    else if (totalSessions >= 3 && averageScore >= 60) rank = "Intermediate"
+
+    const memberYear = user?.createdAt ? new Date(user.createdAt).getFullYear() : new Date().getFullYear()
+
+    const skillData = [
+      { subject: "Emotion Match", A: emotionAccuracy, fullMark: 100 },
+      { subject: "Voice Pattern", A: voicePattern, fullMark: 100 },
+      { subject: "Line Accuracy", A: lineAccuracy, fullMark: 100 },
+      { subject: "Face Expression", A: faceExpression, fullMark: 100 },
+      { subject: "Overall Score", A: averageScore, fullMark: 100 },
+    ]
+
+    // Real 30-day activity heatmap
+    const countsByDay = new Map<string, number>()
+    for (const s of sessions) {
+      const key = new Date(s.createdAt).toISOString().slice(0, 10)
+      countsByDay.set(key, (countsByDay.get(key) ?? 0) + 1)
+    }
+    const today = new Date()
+    const activityData = []
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(today)
+      d.setDate(d.getDate() - i)
+      const key = d.toISOString().slice(0, 10)
+      activityData.push({
+        date: d,
+        count: countsByDay.get(key) ?? 0,
+      })
+    }
+
+    const achievements = [
+      {
+        title: "First Performance",
+        description: "Completed your first practice session",
+        earned: totalSessions >= 1,
+        progress: Math.min(100, totalSessions * 100),
+      },
+      {
+        title: "Emotion Master",
+        description: "Achieved 80% average emotion accuracy",
+        earned: emotionAccuracy >= 80 && totalSessions > 0,
+        progress: Math.min(100, Math.round((emotionAccuracy / 80) * 100)),
+      },
+      {
+        title: "Dedicated Learner",
+        description: "Completed 10 practice sessions",
+        earned: totalSessions >= 10,
+        progress: Math.min(100, Math.round((totalSessions / 10) * 100)),
+      },
+      {
+        title: "Line-Perfect",
+        description: "Achieved 90% average line accuracy",
+        earned: lineAccuracy >= 90 && totalSessions > 0,
+        progress: Math.min(100, Math.round((lineAccuracy / 90) * 100)),
+      },
+      {
+        title: "Stage Standout",
+        description: "Score 90% or higher on a scene",
+        earned: bestScore >= 90,
+        progress: Math.min(100, Math.round((bestScore / 90) * 100)),
+      },
+    ]
+
+    return {
+      totalSessions,
+      averageScore,
+      emotionAccuracy,
+      bestScore,
+      rank,
+      memberYear,
+      skillData,
+      activityData,
+      achievements,
+      recentRecordings: sessions.slice(0, 5),
+    }
+  }, [sessions, tracker, user?.createdAt])
+
+  const handleSave = async () => {
     setError("")
     setSuccess("")
 
-    // Validate passwords match  
     if (formData.newPassword && formData.newPassword !== formData.confirmPassword) {
       setError("New passwords do not match")
       return
     }
 
     const updates: { name?: string; email?: string; newPassword?: string; currentPassword?: string } = {}
-    
     if (formData.name !== user?.name) updates.name = formData.name
     if (formData.email !== user?.email) updates.email = formData.email
     if (formData.newPassword) {
@@ -120,7 +229,10 @@ export default function ProfilePage() {
       return
     }
 
-    const result = updateProfile(updates)
+    setIsSaving(true)
+    const result = await updateProfile(updates)
+    setIsSaving(false)
+
     if (result.error) {
       setError(result.error)
       return
@@ -128,7 +240,7 @@ export default function ProfilePage() {
 
     setSuccess("Profile updated successfully!")
     setIsEditing(false)
-    setFormData(prev => ({ ...prev, currentPassword: "", newPassword: "", confirmPassword: "" }))
+    setFormData((prev) => ({ ...prev, currentPassword: "", newPassword: "", confirmPassword: "" }))
     setTimeout(() => setSuccess(""), 3000)
   }
 
@@ -144,13 +256,12 @@ export default function ProfilePage() {
     })
   }
 
-  // Get color intensity for heatmap based on count
   const getActivityColor = (count: number) => {
-    if (count === 0) return 'bg-white/5 border-white/5'
-    if (count === 1) return 'bg-spot-500/20 border-spot-500/20'
-    if (count === 2) return 'bg-spot-500/40 border-spot-500/30'
-    if (count === 3) return 'bg-spot-500/60 border-spot-500/40'
-    return 'bg-spot-500 border-spot-400 shadow-[0_0_10px_rgba(168,85,247,0.4)]'
+    if (count === 0) return "bg-white/5 border-white/5"
+    if (count === 1) return "bg-spot-500/20 border-spot-500/20"
+    if (count === 2) return "bg-spot-500/40 border-spot-500/30"
+    if (count === 3) return "bg-spot-500/60 border-spot-500/40"
+    return "bg-spot-500 border-spot-400 shadow-[0_0_10px_rgba(168,85,247,0.4)]"
   }
 
   return (
@@ -162,18 +273,16 @@ export default function ProfilePage() {
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6">
-        {/* Left Column: Profile Card & Heatmap */}
+        {/* Left Column: Profile Card, Heatmap & Achievements */}
         <div className="lg:col-span-2 space-y-6">
           <div className="p-6 rounded-2xl bg-white/5 backdrop-blur-xl border border-white/10 relative overflow-hidden">
-            {/* Decorative background glow */}
             <div className="absolute top-0 right-0 w-64 h-64 bg-spot-500/10 rounded-full blur-[80px] -translate-y-1/2 translate-x-1/2 pointer-events-none" />
-            
+
             <div className="mb-6 relative z-10">
               <h2 className="font-display text-xl text-bone">Personal Information</h2>
               <p className="text-sm text-white/40">Update your profile details</p>
             </div>
 
-            {/* Error/Success Messages */}
             {error && (
               <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm relative z-10">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -197,9 +306,9 @@ export default function ProfilePage() {
                       {initials}
                     </AvatarFallback>
                   </Avatar>
-                  <button className="absolute bottom-1 right-1 p-2.5 bg-gradient-to-br from-spot-300 to-spot-600 text-white rounded-full shadow-lg hover:shadow-spot-500/40 transition-all hover:scale-110">
+                  <div className="absolute bottom-1 right-1 p-2.5 bg-gradient-to-br from-spot-300 to-spot-600 text-white rounded-full shadow-lg">
                     <Camera className="w-4 h-4" />
-                  </button>
+                  </div>
                 </div>
                 <div className="text-center sm:text-left flex-1">
                   <h3 className="text-2xl font-bold text-white mb-1">{user?.name || "User"}</h3>
@@ -210,7 +319,7 @@ export default function ProfilePage() {
                   <div className="flex flex-wrap justify-center sm:justify-start gap-2">
                     <Badge className="bg-spot-500/10 text-spot-400 border border-spot-500/20 px-3 py-1">
                       <Target className="w-3 h-3 mr-1" />
-                      {performanceSummary.rank}
+                      {stats.rank}
                     </Badge>
                     <Badge className="bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-3 py-1 capitalize">
                       <User className="w-3 h-3 mr-1" />
@@ -218,7 +327,7 @@ export default function ProfilePage() {
                     </Badge>
                     <Badge className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1">
                       <Calendar className="w-3 h-3 mr-1" />
-                      Since {performanceSummary.memberSince.split(" ")[1]}
+                      Since {stats.memberYear}
                     </Badge>
                   </div>
                 </div>
@@ -306,12 +415,12 @@ export default function ProfilePage() {
               <div className="flex justify-end gap-3 pt-2">
                 {isEditing ? (
                   <>
-                    <Button variant="outline" onClick={handleCancel} className="border-white/10 text-white/60 hover:text-white hover:bg-white/5 rounded-xl px-6">
+                    <Button variant="outline" onClick={handleCancel} disabled={isSaving} className="border-white/10 text-white/60 hover:text-white hover:bg-white/5 rounded-xl px-6">
                       Cancel
                     </Button>
-                    <Button onClick={handleSave} className="bg-gradient-to-b from-spot-300 to-spot-500 !text-stage-950 hover:from-spot-200 hover:to-spot-400 text-white rounded-xl shadow-lg shadow-spot-500/25 px-6">
+                    <Button onClick={handleSave} disabled={isSaving} className="bg-gradient-to-b from-spot-300 to-spot-500 !text-stage-950 hover:from-spot-200 hover:to-spot-400 text-white rounded-xl shadow-lg shadow-spot-500/25 px-6">
                       <Save className="w-4 h-4 mr-2" />
-                      Save Changes
+                      {isSaving ? "Saving..." : "Save Changes"}
                     </Button>
                   </>
                 ) : (
@@ -332,13 +441,13 @@ export default function ProfilePage() {
               </div>
               <span className="text-sm text-white/50">Last 30 days</span>
             </div>
-            
+
             <div className="overflow-x-auto pb-2">
               <div className="flex flex-wrap gap-1.5 min-w-[500px]">
-                {activityData.map((day, i) => (
+                {stats.activityData.map((day, i) => (
                   <div
                     key={i}
-                    title={`${day.date.toDateString()}: ${day.count} sessions`}
+                    title={`${day.date.toDateString()}: ${day.count} ${day.count === 1 ? "session" : "sessions"}`}
                     className={`w-[calc(100%/15-6px)] aspect-square rounded-md border ${getActivityColor(day.count)} transition-all hover:scale-110 cursor-help`}
                   />
                 ))}
@@ -363,12 +472,12 @@ export default function ProfilePage() {
                 <h2 className="font-display text-xl text-bone">Achievements</h2>
               </div>
               <span className="text-sm font-medium text-orange-400 bg-orange-500/10 px-3 py-1 rounded-full border border-orange-500/20">
-                {achievements.filter(a => a.earned).length} / {achievements.length} Unlocked
+                {stats.achievements.filter((a) => a.earned).length} / {stats.achievements.length} Unlocked
               </span>
             </div>
-            
+
             <div className="grid sm:grid-cols-2 gap-4">
-              {achievements.map((achievement, index) => (
+              {stats.achievements.map((achievement, index) => (
                 <div
                   key={index}
                   className={`p-4 rounded-xl border relative overflow-hidden group ${
@@ -380,12 +489,12 @@ export default function ProfilePage() {
                   {achievement.earned && (
                     <div className="absolute top-0 right-0 w-16 h-16 bg-gradient-to-bl from-spot-500/20 to-transparent rounded-bl-full pointer-events-none" />
                   )}
-                  
+
                   <div className="flex items-start gap-4">
                     <div
                       className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-inner ${
-                        achievement.earned 
-                          ? "bg-gradient-to-br from-spot-300 to-spot-600 text-white shadow-spot-500/20" 
+                        achievement.earned
+                          ? "bg-gradient-to-br from-spot-300 to-spot-600 text-white shadow-spot-500/20"
                           : "bg-white/5 text-white/20"
                       }`}
                     >
@@ -395,10 +504,8 @@ export default function ProfilePage() {
                       <p className={`font-semibold truncate ${achievement.earned ? "text-white" : "text-white/60"}`}>
                         {achievement.title}
                       </p>
-                      <p className="text-xs text-white/40 mt-1 line-clamp-2">
-                        {achievement.description}
-                      </p>
-                      
+                      <p className="text-xs text-white/40 mt-1 line-clamp-2">{achievement.description}</p>
+
                       {!achievement.earned && (
                         <div className="mt-3">
                           <div className="flex justify-between text-[10px] text-white/40 mb-1">
@@ -406,8 +513,8 @@ export default function ProfilePage() {
                             <span>{achievement.progress}%</span>
                           </div>
                           <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
-                            <div 
-                              className="h-full bg-gradient-to-r from-orange-500/50 to-orange-400 rounded-full" 
+                            <div
+                              className="h-full bg-gradient-to-r from-orange-500/50 to-orange-400 rounded-full"
                               style={{ width: `${achievement.progress}%` }}
                             />
                           </div>
@@ -421,7 +528,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Right Column: Stats & Recent Recordings */}
+        {/* Right Column: Stats & Recent Practice */}
         <div className="space-y-6">
           {/* Radar Chart (Skills Breakdown) */}
           <div className="p-6 rounded-2xl bg-white/5 backdrop-blur-xl border border-white/10">
@@ -429,36 +536,24 @@ export default function ProfilePage() {
               <TrendingUp className="w-5 h-5 text-spot-400" />
               <h2 className="font-display text-xl text-bone">Skill Breakdown</h2>
             </div>
-            <p className="text-xs text-white/40 mb-6">Based on AI analysis across all sessions</p>
-            
+            <p className="text-xs text-white/40 mb-6">Based on AI analysis across your sessions</p>
+
             <div className="h-64 w-full relative">
               <ResponsiveContainer width="100%" height="100%">
-                <RadarChart cx="50%" cy="50%" outerRadius="70%" data={skillData}>
+                <RadarChart cx="50%" cy="50%" outerRadius="70%" data={stats.skillData}>
                   <PolarGrid stroke="rgba(255,255,255,0.1)" />
-                  <PolarAngleAxis 
-                    dataKey="subject" 
-                    tick={{ fill: 'rgba(255,255,255,0.6)', fontSize: 10, fontWeight: 500 }} 
+                  <PolarAngleAxis
+                    dataKey="subject"
+                    tick={{ fill: "rgba(255,255,255,0.6)", fontSize: 10, fontWeight: 500 }}
                   />
-                  <PolarRadiusAxis 
-                    angle={30} 
-                    domain={[0, 100]} 
-                    tick={false} 
-                    axisLine={false} 
+                  <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: "#12162a", borderColor: "rgba(255,255,255,0.1)", borderRadius: "8px" }}
+                    itemStyle={{ color: "#a855f7" }}
                   />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: '#12162a', borderColor: 'rgba(255,255,255,0.1)', borderRadius: '8px' }}
-                    itemStyle={{ color: '#a855f7' }}
-                  />
-                  <Radar 
-                    name="Skills" 
-                    dataKey="A" 
-                    stroke="#a855f7" 
-                    fill="#a855f7" 
-                    fillOpacity={0.4} 
-                  />
+                  <Radar name="Skills" dataKey="A" stroke="#a855f7" fill="#a855f7" fillOpacity={0.4} />
                 </RadarChart>
               </ResponsiveContainer>
-              {/* Inner glow behind the chart */}
               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 bg-spot-500/20 rounded-full blur-[40px] pointer-events-none" />
             </div>
           </div>
@@ -466,17 +561,19 @@ export default function ProfilePage() {
           {/* Performance Summary Stats */}
           <div className="p-6 rounded-2xl bg-white/5 backdrop-blur-xl border border-white/10">
             <h2 className="font-display text-xl text-bone mb-6">Overall Stats</h2>
-            
+
             <div className="grid grid-cols-2 gap-4 mb-6">
               <div className="p-4 rounded-xl bg-gradient-to-br from-spot-400/10 to-spot-600/10 border border-spot-500/20 text-center">
-                <span className="text-3xl font-bold text-white block mb-1">
-                  {performanceSummary.averageScore}<span className="text-lg text-white/50">%</span>
+                <span className="text-3xl font-bold text-white block mb-1 tabular-nums">
+                  {stats.averageScore}
+                  <span className="text-lg text-white/50">%</span>
                 </span>
                 <span className="text-xs text-spot-300 font-medium tracking-wide uppercase">Avg Score</span>
               </div>
               <div className="p-4 rounded-xl bg-gradient-to-br from-cyan-500/10 to-emerald-500/10 border border-cyan-500/20 text-center">
-                <span className="text-3xl font-bold text-white block mb-1">
-                  {performanceSummary.emotionAccuracy}<span className="text-lg text-white/50">%</span>
+                <span className="text-3xl font-bold text-white block mb-1 tabular-nums">
+                  {stats.emotionAccuracy}
+                  <span className="text-lg text-white/50">%</span>
                 </span>
                 <span className="text-xs text-cyan-300 font-medium tracking-wide uppercase">Emotion Acc</span>
               </div>
@@ -485,54 +582,74 @@ export default function ProfilePage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between p-3 rounded-lg bg-white/[0.03] border border-white/5">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-white/5 rounded-lg"><Video className="w-4 h-4 text-white/60" /></div>
+                  <div className="p-2 bg-white/5 rounded-lg">
+                    <Video className="w-4 h-4 text-white/60" />
+                  </div>
                   <span className="text-sm text-white/70">Total Practice Sessions</span>
                 </div>
-                <span className="font-bold text-white text-lg">{performanceSummary.totalSessions}</span>
+                <span className="font-bold text-white text-lg tabular-nums">{stats.totalSessions}</span>
               </div>
-              
+
               <div className="flex items-center justify-between p-3 rounded-lg bg-white/[0.03] border border-white/5">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 bg-white/5 rounded-lg"><Target className="w-4 h-4 text-white/60" /></div>
-                  <span className="text-sm text-white/70">Assignments Done</span>
+                  <div className="p-2 bg-white/5 rounded-lg">
+                    <Target className="w-4 h-4 text-white/60" />
+                  </div>
+                  <span className="text-sm text-white/70">Best Scene Score</span>
                 </div>
-                <div className="text-right">
-                  <span className="font-bold text-white text-lg">{performanceSummary.completedAssignments}</span>
-                  <span className="text-xs text-white/40 ml-1">/ 12</span>
-                </div>
+                <span className="font-bold text-white text-lg tabular-nums">{stats.bestScore}%</span>
               </div>
             </div>
           </div>
 
-          {/* Recent Recordings */}
+          {/* Recent Practice */}
           <div className="p-6 rounded-2xl bg-white/5 backdrop-blur-xl border border-white/10">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="font-display text-xl text-bone">Recent Recordings</h2>
-              <Button variant="link" className="text-spot-400 h-auto p-0 text-xs">View all</Button>
+              <h2 className="font-display text-xl text-bone">Recent Practice</h2>
+              <Link href="/dashboard/analysis">
+                <Button variant="link" className="text-spot-400 h-auto p-0 text-xs">
+                  View all
+                </Button>
+              </Link>
             </div>
 
-            <div className="space-y-3">
-              {recentRecordings.map((recording) => (
-                <div key={recording.id} className="group p-3 rounded-xl bg-white/[0.02] border border-white/5 hover:border-spot-500/30 hover:bg-white/5 transition-all flex gap-3">
-                  <div className="w-16 h-12 bg-black/40 rounded-lg flex items-center justify-center shrink-0 border border-white/10 relative overflow-hidden">
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                    <Play className="w-5 h-5 text-white/80 group-hover:text-white group-hover:scale-110 transition-all z-10" fill="currentColor" />
-                  </div>
-                  <div className="flex-1 min-w-0 flex flex-col justify-center">
-                    <p className="text-sm font-medium text-white truncate">{recording.title}</p>
-                    <div className="flex items-center justify-between mt-1">
-                      <span className="text-xs text-white/40">{recording.date}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider bg-white/10 text-white/60">{recording.emotion}</span>
-                        <span className="text-xs font-semibold text-emerald-400">{recording.score}%</span>
+            {stats.recentRecordings.length === 0 ? (
+              <p className="text-sm text-white/40 text-center py-6">
+                No sessions recorded yet.{" "}
+                <Link href="/dashboard/scripts" className="text-spot-300 underline">
+                  Practice a scene
+                </Link>
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {stats.recentRecordings.map((recording) => (
+                  <Link
+                    key={recording._id}
+                    href={`/dashboard/analysis?sessionId=${recording._id}`}
+                    className="group p-3 rounded-xl bg-white/[0.02] border border-white/5 hover:border-spot-500/30 hover:bg-white/5 transition-all flex gap-3"
+                  >
+                    <div className="w-14 h-12 bg-black/40 rounded-lg flex items-center justify-center shrink-0 border border-white/10 relative overflow-hidden">
+                      <Play className="w-4 h-4 text-white/80 group-hover:text-white group-hover:scale-110 transition-all" fill="currentColor" />
+                    </div>
+                    <div className="flex-1 min-w-0 flex flex-col justify-center">
+                      <p className="text-sm font-medium text-white truncate">{recording.scriptTitle}</p>
+                      <div className="flex items-center justify-between mt-1">
+                        <span className="text-xs text-white/40">{formatRelativeDate(recording.createdAt)}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider bg-white/10 text-white/60">
+                            {recording.dominantEmotion}
+                          </span>
+                          <span className="text-xs font-semibold text-emerald-400 tabular-nums">
+                            {recording.overallScore}%
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
-
         </div>
       </div>
     </div>
