@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
+export const dynamic = "force-dynamic"
+
 import bcrypt from "bcryptjs"
 import { getSession } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
