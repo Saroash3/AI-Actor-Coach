@@ -134,6 +134,11 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="ActorPro Voice Analysis", lifespan=lifespan)
 
+# AI Coach (Gemini): POST /coach/chat, protected by the same key as /analyze
+from coach import build_router as build_coach_router  # noqa: E402
+
+app.include_router(build_coach_router(require_key))
+
 
 # ── Audio loading ─────────────────────────────────────────────────────────────
 

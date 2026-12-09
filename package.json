@@ -10,9 +10,15 @@
     "start": "next start",
     "lint": "next lint",
     "postinstall": "prisma generate",
-    "seed": "node scripts/seed-library.js"
+    "seed": "node scripts/seed-library.js",
+    "test:coach": "node --import ./tests/ts-resolve.mjs --test tests/coach-context.test.mjs tests/coach-stream.test.mjs",
+    "test:coach-live": "node --import ./tests/ts-resolve.mjs --test tests/coach-live.test.mjs",
+    "seed:community": "node scripts/seed-community-chat.mjs",
+    "test:coach-ui": "node scripts/check-ai-coach-ui.cjs",
+    "test:gemini": "node scripts/test_gemini.mjs"
   },
   "dependencies": {
+    "@google/genai": "^3.8.0",
     "@hookform/resolvers": "^5.2.2",
     "@mediapipe/tasks-vision": "1.0.1",
     "@prisma/adapter-pg": "6.2.1",
@@ -82,6 +88,7 @@
     "@types/node": "25.3.5",
     "@types/pg": "^8.20.0",
     "@types/react": "19.2.14",
+    "playwright-core": "^1.65.2",
     "prisma": "6.2.1",
     "typescript": "5.9.3"
   }

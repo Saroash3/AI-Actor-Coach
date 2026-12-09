@@ -98,6 +98,35 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {/* AI Coach entry point */}
+      <Link
+        href="/ai-coach"
+        className="group relative block overflow-hidden rounded-2xl border border-spot-400/25 bg-gradient-to-r from-spot-400/[0.10] via-velvet-500/[0.07] to-stage-900 p-6 shadow-[0_0_40px_-18px_rgba(235,185,74,0.7)] transition-all duration-300 hover:-translate-y-0.5 hover:border-spot-300/45 hover:shadow-[0_0_50px_-14px_rgba(235,185,74,0.85)] md:p-7"
+      >
+        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-velvet-500/15 blur-3xl" aria-hidden />
+        <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-start gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-spot-300 to-velvet-500 text-stage-950 shadow-[0_0_24px_-4px_rgba(235,185,74,0.7)] transition-transform duration-300 group-hover:rotate-6 group-hover:scale-105">
+              <Sparkles className="h-6 w-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-2xl text-bone">Your AI Coach</h2>
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-spot-300 to-velvet-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-stage-950">
+                  <Sparkles className="h-3 w-3" /> AI
+                </span>
+              </div>
+              <p className="mt-1 max-w-2xl text-sm text-bone/60">
+                Ask how your last session went, what to work on next, or where your acting is headed. Answers are based on your own session data.
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-spot-300">
+            Talk to your coach <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+          </span>
+        </div>
+      </Link>
+
       {/* Library stats */}
       <Stagger className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[

@@ -6,13 +6,15 @@ import { usePathname, useRouter } from "next/navigation"
 import { motion } from "framer-motion"
 import {
   LayoutDashboard, Library, Clapperboard, BarChart3, TrendingUp,
-  Users, ClipboardList, User, LogOut, Menu, X,
+  MessagesSquare, User, LogOut, Menu, X, Sparkles, type LucideIcon,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
 import { Logo } from "@/components/brand/logo"
 
-const SECTIONS = [
+interface NavItem { href: string; icon: LucideIcon; label: string; ai?: boolean }
+
+const SECTIONS: { title: string; items: NavItem[] }[] = [
   {
     title: "Rehearse",
     items: [
@@ -24,6 +26,7 @@ const SECTIONS = [
   {
     title: "Review",
     items: [
+      { href: "/ai-coach",            icon: Sparkles,   label: "AI Coach", ai: true },
       { href: "/dashboard/analysis",  icon: BarChart3,  label: "Performance Analysis" },
       { href: "/dashboard/progress",  icon: TrendingUp, label: "Progress Tracker" },
     ],
@@ -31,8 +34,7 @@ const SECTIONS = [
   {
     title: "Company",
     items: [
-      { href: "/dashboard/community",   icon: Users,         label: "Community Feedback" },
-      { href: "/dashboard/assignments", icon: ClipboardList, label: "Assignments" },
+      { href: "/dashboard/community",   icon: MessagesSquare, label: "Community Chat" },
       { href: "/dashboard/profile",     icon: User,          label: "Profile" },
     ],
   },
@@ -96,6 +98,8 @@ export function DashboardSidebar() {
                         className={cn(
                           "relative flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm transition-colors duration-200",
                           active ? "text-bone" : "text-bone/50 hover:bg-white/[0.03] hover:text-bone/85",
+                          // AI feature highlight: gradient wash, gold glow, gentle lift on hover
+                          item.ai && "group my-1 border border-spot-400/25 bg-gradient-to-r from-spot-400/[0.12] via-velvet-500/[0.08] to-transparent text-bone/90 shadow-[0_0_18px_-8px_rgba(235,185,74,0.7)] transition-all hover:-translate-y-px hover:border-spot-300/45 hover:shadow-[0_0_24px_-6px_rgba(235,185,74,0.85)]",
                         )}
                       >
                         {active && (
@@ -107,8 +111,13 @@ export function DashboardSidebar() {
                             <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-spot-300 shadow-[0_0_12px_rgba(241,205,114,0.8)]" />
                           </motion.span>
                         )}
-                        <item.icon className={cn("relative h-[18px] w-[18px]", active && "text-spot-300")} />
-                        <span className="relative">{item.label}</span>
+                        <item.icon className={cn("relative h-[18px] w-[18px]", (active || item.ai) && "text-spot-300", item.ai && "transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110")} />
+                        <span className={cn("relative", item.ai && "bg-gradient-to-r from-spot-200 via-spot-300 to-velvet-300 bg-clip-text font-medium text-transparent")}>{item.label}</span>
+                        {item.ai && (
+                          <span className="relative ml-auto inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-spot-300 to-velvet-400 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-stage-950 shadow-[0_0_10px_rgba(235,185,74,0.5)]">
+                            <Sparkles className="h-2.5 w-2.5" /> AI
+                          </span>
+                        )}
                       </Link>
                     )
                   })}

@@ -8,3 +8,5 @@ python-multipart
 numpy
 praat-parselmouth
 faster-whisper  # Whisper speech-to-text for line accuracy
+google-genai  # Gemini SDK for the AI Coach (/coach/chat)
+# tests: pip install pytest httpx

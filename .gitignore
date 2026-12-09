@@ -9,6 +9,7 @@ node_modules/
 .env
 .env.*
 .env*.local
+!.env.example
 .DS_Store
 /generated/prisma
 
@@ -24,3 +25,4 @@ voice_service/debug_takes/
 
 # Local-only report copy with dataset photos (RAF-DB/CK+/FER-2013 licences forbid re-sharing)
 reports/*_with_photos.pdf
+.vercel
