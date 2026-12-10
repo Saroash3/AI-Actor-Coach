@@ -9,7 +9,7 @@ interface Message { id: string; role: Role; content: string }
 type StreamEvent = { type: "token" | "replace"; text: string } | { type: "done" } | { type: "error"; message: string }
 
 const OPENING_MESSAGE =
-  "Hi, I'm your ActorPro AI Coach. I'm here only to help with your acting: your performance feedback, how to improve, staying motivated, and planning your acting future. I can't help with other topics. What would you like to start with?"
+  "Hi, I'm your ActorPro AI Coach. I'm here to answer all your acting-related questions: auditions, nerves, technique, careers and the industry. You'll get the most out of me for feedback on your performances, how to improve, staying motivated, and planning your acting future. What would you like to start with?"
 
 const QUICK_ACTIONS = [
   "How did I do in my last session?",
